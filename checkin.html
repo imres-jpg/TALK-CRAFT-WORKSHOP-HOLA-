@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Check-in BTC - Workshop Giáng Sinh | CLB IMRES</title>
+  <title>Check-in Đa Khu Vực - Workshop Giáng Sinh | CLB IMRES</title>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <style>
@@ -19,7 +19,7 @@
       align-items: center;
     }
     .container { width: 100%; max-width: 480px; }
-    .header { text-align: center; margin-bottom: 14px; }
+    .header { text-align: center; margin-bottom: 12px; }
     .header h1 { font-size: 20px; margin-bottom: 8px; }
     .stats-bar {
       display: inline-block;
@@ -30,12 +30,38 @@
       color: #94a3b8;
     }
     .stats-bar strong { color: #34d399; }
+    .zone-box {
+      background: #1e293b;
+      border: 1.5px solid #38bdf8;
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+    .zone-box label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: #38bdf8;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .zone-box select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 15px;
+      font-weight: 600;
+    }
     .pin-box {
       background: #1e293b;
       border: 1.5px solid #334155;
       border-radius: 14px;
       padding: 16px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
       text-align: center;
     }
     .pin-box p { font-size: 13px; color: #cbd5e1; margin-bottom: 10px; line-height: 1.45; }
@@ -62,7 +88,7 @@
     }
     #reader {
       width: 100%;
-      min-height: 240px;
+      min-height: 230px;
       border-radius: 14px;
       overflow: hidden;
       background: #1e293b;
@@ -110,7 +136,7 @@
     .result-warning { background: #78350f; border: 1.5px solid #f59e0b; }
     .result-error   { background: #7f1d1d; border: 1.5px solid #ef4444; }
     .result-card h3 { font-size: 18px; margin-bottom: 6px; }
-    .result-card p  { font-size: 14px; line-height: 1.5; }
+    .result-card p  { font-size: 14px; line-height: 1.55; }
     .btn-next {
       margin-top: 12px;
       width: 100%;
@@ -129,10 +155,17 @@
 <body>
   <div class="container">
     <div class="header">
-      <h1>🎄 Check-in QR Workshop</h1>
+      <h1>🎄 Check-in QR Đa Khu Vực</h1>
       <div class="stats-bar">
-        Đã check-in: <strong id="checkedCount">0</strong> / <span id="totalCount">0</span>
+        Khu vực này: <strong id="zoneCheckedCount">0</strong> lượt • Toàn sự kiện: <strong id="totalCheckIns">0</strong> lượt (<span id="totalRegistered">0</span> ĐK)
       </div>
+    </div>
+
+    <div class="zone-box">
+      <label for="zoneSelect">📍 Chọn khu vực bạn đang trực check-in</label>
+      <select id="zoneSelect" onchange="onZoneChange()">
+        <option value="">Đang tải danh sách khu vực...</option>
+      </select>
     </div>
 
     <div id="pinBox" class="pin-box" style="display:none;">
@@ -144,7 +177,7 @@
     </div>
 
     <div id="reader">
-      <div class="ph">Bấm <strong>"📷 Bật Camera quét QR"</strong> bên dưới để quét trực tiếp trên iPhone/Android/Laptop.</div>
+      <div class="ph">Chọn đúng <strong>Khu vực đang trực</strong> ở trên rồi bấm <strong>"📷 Bật Camera quét QR"</strong>.</div>
     </div>
 
     <div class="controls">
@@ -170,9 +203,12 @@
   <script>
     const API_URL = 'https://script.google.com/macros/s/AKfycbzD3bDVIO0SMRz_kzDeSEh3yDw9TQOs1xJoqNEOHOwLXoLHCDRRPnUzi4J7ZGadBl9a/exec';
     const PIN_KEY = 'imres_btc_pin_v1';
+    const ZONE_KEY = 'imres_btc_zone_v1';
+
     let isProcessing = false;
     let html5QrCode = null;
     let cameraRunning = false;
+    let latestZoneCounts = {};
 
     function getSavedPin() { try { return localStorage.getItem(PIN_KEY) || ''; } catch (e) { return ''; } }
     function setSavedPin(p) { try { localStorage.setItem(PIN_KEY, p); } catch (e) {} }
@@ -190,13 +226,39 @@
       updatePinUi();
     }
 
-    async function refreshStats() {
+    function getSelectedZoneId() {
+      return document.getElementById('zoneSelect').value;
+    }
+
+    function onZoneChange() {
+      const zId = getSelectedZoneId();
+      try { localStorage.setItem(ZONE_KEY, zId); } catch (e) {}
+      document.getElementById('zoneCheckedCount').textContent = latestZoneCounts[zId] || 0;
+    }
+
+    async function refreshStatsAndZones() {
       try {
-        const r = await fetch(API_URL + '?action=stats');
-        const s = await r.json();
-        if (s && typeof s.total !== 'undefined') {
-          document.getElementById('checkedCount').textContent = s.checkedIn;
-          document.getElementById('totalCount').textContent = s.total;
+        const r = await fetch(API_URL + '?action=init');
+        const data = await r.json();
+        if (!data) return;
+
+        latestZoneCounts = data.zoneCounts || {};
+        document.getElementById('totalCheckIns').textContent = data.totalCheckIns || 0;
+        document.getElementById('totalRegistered').textContent = data.totalRegistered || 0;
+
+        if (Array.isArray(data.zones) && data.zones.length > 0) {
+          const select = document.getElementById('zoneSelect');
+          const savedZone = (function () { try { return localStorage.getItem(ZONE_KEY) || ''; } catch (e) { return ''; } })();
+          const currentVal = select.value || savedZone || data.zones[0].id;
+          select.innerHTML = '';
+          data.zones.forEach(function (z) {
+            const opt = document.createElement('option');
+            opt.value = z.id;
+            opt.textContent = z.name + ' (+' + z.points + ' ĐRL)';
+            if (z.id === currentVal) opt.selected = true;
+            select.appendChild(opt);
+          });
+          onZoneChange();
         }
       } catch (e) {}
     }
@@ -245,20 +307,21 @@
       if (res.status === 'SUCCESS') {
         playBeep(true);
         card.classList.add('result-success');
-        document.getElementById('resTitle').textContent = '✅ Check-in thành công!';
+        document.getElementById('resTitle').textContent = '✅ Check-in thành công! (+' + res.pointsAdded + ' ĐRL)';
         document.getElementById('resBody').innerHTML =
           '<strong>Họ tên:</strong> ' + res.name + '<br/>' +
-          '<strong>Mã SV:</strong> ' + res.studentId + '<br/>' +
-          '<strong>Mã vé:</strong> ' + res.ticketId + '<br/>' +
+          '<strong>Mã SV:</strong> ' + res.studentId + ' (' + res.ticketId + ')<br/>' +
+          '<strong>Khu vực:</strong> ' + res.zoneName + '<br/>' +
+          '<strong>Tích lũy của SV:</strong> ' + res.attendedZones + ' khu vực • <strong>' + res.totalPoints + ' ĐRL</strong><br/>' +
           '<strong>Thời gian:</strong> ' + res.checkInTime;
-        refreshStats();
+        refreshStatsAndZones();
       } else if (res.status === 'ALREADY_CHECKED_IN') {
         playBeep(false);
         card.classList.add('result-warning');
-        document.getElementById('resTitle').textContent = '⚠️ Vé đã Check-in trước đó';
+        document.getElementById('resTitle').textContent = '⚠️ Đã Check-in khu vực này rồi';
         document.getElementById('resBody').innerHTML =
-          '<strong>Họ tên:</strong> ' + res.name + '<br/>' +
-          '<strong>Mã SV:</strong> ' + res.studentId + '<br/>' +
+          '<strong>Họ tên:</strong> ' + res.name + ' (' + res.studentId + ')<br/>' +
+          '<strong>Khu vực:</strong> ' + res.zoneName + '<br/>' +
           '<strong>Đã check-in lúc:</strong> ' + res.checkInTime;
       } else {
         playBeep(false);
@@ -275,6 +338,11 @@
         document.getElementById('pinInput').focus();
         return;
       }
+      const zoneId = getSelectedZoneId();
+      if (!zoneId) {
+        renderResult({ status: 'ERROR', message: 'Vui lòng chọn khu vực đang trực ở phía trên.' });
+        return;
+      }
       if (isProcessing) return;
       isProcessing = true;
       showLoading('Đang điểm danh...', 'Đang kiểm tra mã ' + code);
@@ -283,7 +351,7 @@
         const resp = await fetch(API_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'checkin', ticketId: code, staffPin: pin })
+          body: JSON.stringify({ action: 'checkin', ticketId: code, staffPin: pin, zoneId: zoneId })
         });
         const res = await resp.json();
         renderResult(res);
@@ -410,7 +478,7 @@
 
     window.onload = function () {
       updatePinUi();
-      refreshStats();
+      refreshStatsAndZones();
     };
   </script>
 </body>
