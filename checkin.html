@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Check-in BTC - Workshop Giáng Sinh | CLB IMRES</title>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      min-height: 100vh;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .container { width: 100%; max-width: 480px; }
+    .header { text-align: center; margin-bottom: 14px; }
+    .header h1 { font-size: 20px; margin-bottom: 8px; }
+    .stats-bar {
+      display: inline-block;
+      background: #1e293b;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      color: #94a3b8;
+    }
+    .stats-bar strong { color: #34d399; }
+    .pin-box {
+      background: #1e293b;
+      border: 1.5px solid #334155;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+      text-align: center;
+    }
+    .pin-box p { font-size: 13px; color: #cbd5e1; margin-bottom: 10px; line-height: 1.45; }
+    .pin-row { display: flex; gap: 8px; }
+    .pin-row input {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #fff;
+      font-size: 16px;
+      text-align: center;
+      letter-spacing: 2px;
+    }
+    .pin-row button {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 10px;
+      background: #16a34a;
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    #reader {
+      width: 100%;
+      min-height: 240px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #1e293b;
+      border: 2px solid #334155;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .ph { padding: 24px; text-align: center; color: #94a3b8; font-size: 14px; line-height: 1.5; }
+    .controls, .manual-box { display: flex; gap: 8px; margin-top: 12px; }
+    .btn {
+      flex: 1;
+      padding: 12px 10px;
+      border: none;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      text-align: center;
+    }
+    .btn-cam { background: #16a34a; }
+    .btn-photo { background: #475569; }
+    .manual-box input {
+      flex: 1;
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #fff;
+      font-size: 16px;
+      text-transform: uppercase;
+    }
+    .manual-box button {
+      padding: 11px 16px;
+      border: none;
+      border-radius: 10px;
+      background: #2563eb;
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .result-card { margin-top: 14px; padding: 18px; border-radius: 14px; display: none; }
+    .result-success { background: #064e3b; border: 1.5px solid #10b981; }
+    .result-warning { background: #78350f; border: 1.5px solid #f59e0b; }
+    .result-error   { background: #7f1d1d; border: 1.5px solid #ef4444; }
+    .result-card h3 { font-size: 18px; margin-bottom: 6px; }
+    .result-card p  { font-size: 14px; line-height: 1.5; }
+    .btn-next {
+      margin-top: 12px;
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.16);
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pin-status { text-align: center; margin-top: 14px; font-size: 12px; color: #64748b; }
+    .pin-status a { color: #94a3b8; text-decoration: underline; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🎄 Check-in QR Workshop</h1>
+      <div class="stats-bar">
+        Đã check-in: <strong id="checkedCount">0</strong> / <span id="totalCount">0</span>
+      </div>
+    </div>
+
+    <div id="pinBox" class="pin-box" style="display:none;">
+      <p>🔐 <strong>Khu vực dành cho Ban Tổ Chức</strong><br/>Nhập mã PIN BTC 1 lần trên máy này để bật quét Check-in.</p>
+      <div class="pin-row">
+        <input type="password" id="pinInput" placeholder="Nhập mã PIN BTC" inputmode="numeric" />
+        <button type="button" onclick="savePin()">Xác nhận</button>
+      </div>
+    </div>
+
+    <div id="reader">
+      <div class="ph">Bấm <strong>"📷 Bật Camera quét QR"</strong> bên dưới để quét trực tiếp trên iPhone/Android/Laptop.</div>
+    </div>
+
+    <div class="controls">
+      <button type="button" class="btn btn-cam" id="camBtn" onclick="startCamera()">📷 Bật Camera quét QR</button>
+      <label class="btn btn-photo" for="qrFileInput">🖼️ Chụp ảnh QR</label>
+      <input type="file" id="qrFileInput" accept="image/*" capture="environment" style="display:none" onchange="scanFromFile(event)" />
+    </div>
+
+    <div class="manual-box">
+      <input type="text" id="manualInput" placeholder="Nhập tay mã vé (VD: XMAS-XXXXXX)" />
+      <button type="button" onclick="manualCheckIn()">Check-in</button>
+    </div>
+
+    <div id="resultCard" class="result-card">
+      <h3 id="resTitle"></h3>
+      <p id="resBody"></p>
+      <button type="button" class="btn-next" onclick="resumeScan()">Quét người tiếp theo</button>
+    </div>
+
+    <div class="pin-status" id="pinStatus"></div>
+  </div>
+
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbzD3bDVIO0SMRz_kzDeSEh3yDw9TQOs1xJoqNEOHOwLXoLHCDRRPnUzi4J7ZGadBl9a/exec';
+    const PIN_KEY = 'imres_btc_pin_v1';
+    let isProcessing = false;
+    let html5QrCode = null;
+    let cameraRunning = false;
+
+    function getSavedPin() { try { return localStorage.getItem(PIN_KEY) || ''; } catch (e) { return ''; } }
+    function setSavedPin(p) { try { localStorage.setItem(PIN_KEY, p); } catch (e) {} }
+    function clearPin() { try { localStorage.removeItem(PIN_KEY); } catch (e) {} updatePinUi(); }
+    function updatePinUi() {
+      const p = getSavedPin();
+      document.getElementById('pinBox').style.display = p ? 'none' : 'block';
+      document.getElementById('pinStatus').innerHTML = p ? 'Đã xác thực máy BTC • <a onclick="clearPin()">Đổi mã PIN</a>' : '';
+    }
+    function savePin() {
+      const v = document.getElementById('pinInput').value.trim();
+      if (!v) return;
+      setSavedPin(v);
+      document.getElementById('pinInput').value = '';
+      updatePinUi();
+    }
+
+    async function refreshStats() {
+      try {
+        const r = await fetch(API_URL + '?action=stats');
+        const s = await r.json();
+        if (s && typeof s.total !== 'undefined') {
+          document.getElementById('checkedCount').textContent = s.checkedIn;
+          document.getElementById('totalCount').textContent = s.total;
+        }
+      } catch (e) {}
+    }
+
+    function playBeep(ok) {
+      try {
+        const c = new (window.AudioContext || window.webkitAudioContext)();
+        const o = c.createOscillator();
+        const g = c.createGain();
+        o.type = 'sine';
+        o.frequency.value = ok ? 880 : 300;
+        o.connect(g);
+        g.connect(c.destination);
+        o.start();
+        setTimeout(() => { o.stop(); c.close(); }, ok ? 140 : 280);
+      } catch (e) {}
+    }
+
+    function showLoading(title, body) {
+      const card = document.getElementById('resultCard');
+      card.className = 'result-card';
+      card.style.display = 'block';
+      document.getElementById('resTitle').textContent = title;
+      document.getElementById('resBody').textContent = body;
+    }
+
+    function renderResult(res) {
+      const card = document.getElementById('resultCard');
+      card.className = 'result-card';
+      card.style.display = 'block';
+      if (!res) {
+        playBeep(false);
+        card.classList.add('result-error');
+        document.getElementById('resTitle').textContent = '❌ Không có phản hồi';
+        document.getElementById('resBody').textContent = 'Vui lòng thử lại.';
+        return;
+      }
+      if (res.status === 'UNAUTHORIZED') {
+        playBeep(false);
+        clearPin();
+        card.classList.add('result-error');
+        document.getElementById('resTitle').textContent = '🔐 Sai mã PIN BTC';
+        document.getElementById('resBody').textContent = res.message;
+        return;
+      }
+      if (res.status === 'SUCCESS') {
+        playBeep(true);
+        card.classList.add('result-success');
+        document.getElementById('resTitle').textContent = '✅ Check-in thành công!';
+        document.getElementById('resBody').innerHTML =
+          '<strong>Họ tên:</strong> ' + res.name + '<br/>' +
+          '<strong>Mã SV:</strong> ' + res.studentId + '<br/>' +
+          '<strong>Mã vé:</strong> ' + res.ticketId + '<br/>' +
+          '<strong>Thời gian:</strong> ' + res.checkInTime;
+        refreshStats();
+      } else if (res.status === 'ALREADY_CHECKED_IN') {
+        playBeep(false);
+        card.classList.add('result-warning');
+        document.getElementById('resTitle').textContent = '⚠️ Vé đã Check-in trước đó';
+        document.getElementById('resBody').innerHTML =
+          '<strong>Họ tên:</strong> ' + res.name + '<br/>' +
+          '<strong>Mã SV:</strong> ' + res.studentId + '<br/>' +
+          '<strong>Đã check-in lúc:</strong> ' + res.checkInTime;
+      } else {
+        playBeep(false);
+        card.classList.add('result-error');
+        document.getElementById('resTitle').textContent = '❌ Không hợp lệ';
+        document.getElementById('resBody').textContent = res.message || 'Không tìm thấy mã vé.';
+      }
+    }
+
+    async function handleCode(code) {
+      const pin = getSavedPin();
+      if (!pin) {
+        document.getElementById('pinBox').style.display = 'block';
+        document.getElementById('pinInput').focus();
+        return;
+      }
+      if (isProcessing) return;
+      isProcessing = true;
+      showLoading('Đang điểm danh...', 'Đang kiểm tra mã ' + code);
+
+      try {
+        const resp = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'checkin', ticketId: code, staffPin: pin })
+        });
+        const res = await resp.json();
+        renderResult(res);
+      } catch (err) {
+        renderResult({ status: 'ERROR', message: 'Lỗi mạng khi kết nối Google Sheets.' });
+      }
+    }
+
+    function manualCheckIn() {
+      const v = document.getElementById('manualInput').value.trim();
+      if (!v) return;
+      isProcessing = false;
+      handleCode(v);
+      document.getElementById('manualInput').value = '';
+    }
+
+    function resumeScan() {
+      isProcessing = false;
+      document.getElementById('resultCard').style.display = 'none';
+    }
+
+    function getInst() {
+      if (typeof Html5Qrcode === 'undefined') throw new Error('Chưa tải được thư viện quét QR.');
+      if (!html5QrCode) html5QrCode = new Html5Qrcode('reader');
+      return html5QrCode;
+    }
+
+    async function startCamera() {
+      const b = document.getElementById('camBtn');
+      const r = document.getElementById('reader');
+      try {
+        const s = getInst();
+        if (cameraRunning) {
+          await s.stop();
+          cameraRunning = false;
+          b.textContent = '📷 Bật Camera quét QR';
+          r.innerHTML = '<div class="ph">Camera đã tắt.</div>';
+          return;
+        }
+        b.textContent = '⏳ Đang mở camera...';
+        const cfg = { fps: 12, qrbox: { width: 230, height: 230 } };
+        const onOk = (txt) => { if (!isProcessing) handleCode(txt); };
+        try {
+          await s.start({ facingMode: 'environment' }, cfg, onOk);
+        } catch (e1) {
+          await s.start({ facingMode: 'user' }, cfg, onOk);
+        }
+        cameraRunning = true;
+        b.textContent = '⏹️ Tắt Camera';
+      } catch (err) {
+        cameraRunning = false;
+        b.textContent = '📷 Bật Camera quét QR';
+        r.innerHTML = '<div class="ph" style="color:#fca5a5;">Không mở được camera (' + (err && err.message ? err.message : err) + '). Bạn có thể dùng nút Chụp ảnh QR hoặc nhập tay.</div>';
+      }
+    }
+
+    function decodeQrFromImage(img) {
+      if (typeof jsQR === 'undefined') return null;
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const attempts = [
+        { scale: 1000, crop: 1 },
+        { scale: 1400, crop: 1 },
+        { scale: 700, crop: 1 },
+        { scale: 1000, crop: 0.65 },
+        { scale: 1000, crop: 0.45 }
+      ];
+      for (let i = 0; i < attempts.length; i++) {
+        const a = attempts[i];
+        const sw = img.naturalWidth * a.crop;
+        const sh = img.naturalHeight * a.crop;
+        const sx = (img.naturalWidth - sw) / 2;
+        const sy = (img.naturalHeight - sh) / 2;
+        const ratio = Math.min(1, a.scale / Math.max(sw, sh));
+        const cw = Math.max(1, Math.round(sw * ratio));
+        const ch = Math.max(1, Math.round(sh * ratio));
+        canvas.width = cw;
+        canvas.height = ch;
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch);
+        const idata = ctx.getImageData(0, 0, cw, ch);
+        const res = jsQR(idata.data, cw, ch, { inversionAttempts: 'attemptBoth' });
+        if (res && res.data) return res.data;
+      }
+      return null;
+    }
+
+    function loadImageFromFile(file) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+        img.onerror = (e) => { URL.revokeObjectURL(url); reject(e); };
+        img.src = url;
+      });
+    }
+
+    async function scanFromFile(ev) {
+      const f = ev.target.files && ev.target.files[0];
+      if (!f) return;
+      showLoading('Đang đọc mã QR từ ảnh...', 'Vui lòng chờ 1 giây.');
+      try {
+        if (cameraRunning && html5QrCode) {
+          await html5QrCode.stop();
+          cameraRunning = false;
+          document.getElementById('camBtn').textContent = '📷 Bật Camera quét QR';
+        }
+        const img = await loadImageFromFile(f);
+        let decoded = decodeQrFromImage(img);
+        if (!decoded && typeof Html5Qrcode !== 'undefined') {
+          try { decoded = await getInst().scanFile(f, false); } catch (e) {}
+        }
+        if (decoded) {
+          isProcessing = false;
+          handleCode(decoded);
+        } else {
+          renderResult({ status: 'ERROR', message: 'Không tìm thấy mã QR rõ nét trong ảnh.' });
+        }
+      } catch (err) {
+        renderResult({ status: 'ERROR', message: 'Lỗi đọc ảnh: ' + (err && err.message ? err.message : err) });
+      } finally {
+        ev.target.value = '';
+      }
+    }
+
+    window.onload = function () {
+      updatePinUi();
+      refreshStats();
+    };
+  </script>
+</body>
+</html>

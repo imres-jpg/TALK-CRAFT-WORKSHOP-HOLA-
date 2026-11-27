@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Đăng ký - Workshop Giáng Sinh Mùa Đông | CLB IMRES</title>
+  <style>
+    :root {
+      --red: #991b1b;
+      --red-dark: #7f1d1d;
+      --green: #166534;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(160deg, #7f1d1d 0%, #14532d 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      color: var(--text);
+    }
+    .card {
+      background: var(--card);
+      width: 100%;
+      max-width: 460px;
+      border-radius: 18px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.28);
+      overflow: hidden;
+    }
+    .banner {
+      background: linear-gradient(135deg, var(--red), var(--green));
+      color: #fff;
+      padding: 28px 24px;
+      text-align: center;
+    }
+    .banner h1 { font-size: 22px; margin-bottom: 6px; }
+    .banner p { font-size: 14px; opacity: 0.92; }
+    .content { padding: 24px; }
+    .form-group { margin-bottom: 16px; }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #374151;
+    }
+    input {
+      width: 100%;
+      padding: 11px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 16px;
+      transition: border-color 0.2s;
+    }
+    input:focus { outline: none; border-color: var(--green); }
+    button {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 10px;
+      background: var(--red);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:hover { background: var(--red-dark); }
+    button:disabled { background: #9ca3af; cursor: not-allowed; }
+    .error {
+      background: #fef2f2;
+      color: #b91c1c;
+      border: 1px solid #fecaca;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      margin-bottom: 14px;
+      display: none;
+      line-height: 1.45;
+    }
+    .ticket-box { display: none; text-align: center; padding: 10px 0; }
+    .ticket-box h2 { color: var(--green); font-size: 20px; margin-bottom: 8px; }
+    .ticket-box p { font-size: 14px; color: var(--muted); margin-bottom: 16px; line-height: 1.45; }
+    .qr-frame {
+      background: #f9fafb;
+      border: 2px dashed #d1d5db;
+      border-radius: 14px;
+      padding: 18px;
+      display: inline-block;
+      margin-bottom: 16px;
+    }
+    .qr-frame img { width: 220px; height: 220px; display: block; margin: 0 auto; background: #fff; }
+    .ticket-id {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--red);
+      letter-spacing: 1.5px;
+      margin-top: 10px;
+    }
+    .btn-secondary { background: var(--green); margin-top: 8px; }
+    .btn-secondary:hover { background: #14532d; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="banner">
+      <h1>🎄 Workshop Giáng Sinh Mùa Đông</h1>
+      <p>CLB IMRES • Đăng ký tham gia &amp; nhận mã QR Check-in</p>
+    </div>
+
+    <div class="content">
+      <div id="errorBox" class="error"></div>
+
+      <form id="regForm">
+        <div class="form-group">
+          <label for="name">Họ và tên *</label>
+          <input type="text" id="name" placeholder="Nguyễn Văn A" required />
+        </div>
+        <div class="form-group">
+          <label for="studentId">Mã sinh viên *</label>
+          <input type="text" id="studentId" placeholder="VD: 25070123" required />
+        </div>
+        <div class="form-group">
+          <label for="email">Email nhận mã QR *</label>
+          <input type="email" id="email" placeholder="tenban@gmail.com" required />
+        </div>
+        <div class="form-group">
+          <label for="phone">Số điện thoại</label>
+          <input type="tel" id="phone" placeholder="09xx xxx xxx" />
+        </div>
+        <button type="submit" id="submitBtn">Đăng ký &amp; Nhận mã QR</button>
+      </form>
+
+      <div id="ticketBox" class="ticket-box">
+        <h2>Đăng ký thành công!</h2>
+        <p id="ticketMsg"></p>
+        <div class="qr-frame">
+          <img id="qrImg" src="" alt="Mã QR Check-in" />
+          <div id="ticketCode" class="ticket-id"></div>
+        </div>
+        <button type="button" class="btn-secondary" onclick="resetForm()">Đăng ký cho người khác</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbzD3bDVIO0SMRz_kzDeSEh3yDw9TQOs1xJoqNEOHOwLXoLHCDRRPnUzi4J7ZGadBl9a/exec';
+
+    const form = document.getElementById('regForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const errorBox = document.getElementById('errorBox');
+    const ticketBox = document.getElementById('ticketBox');
+    const qrImg = document.getElementById('qrImg');
+
+    function showError(msg) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Đăng ký & Nhận mã QR';
+      errorBox.textContent = msg;
+      errorBox.style.display = 'block';
+    }
+
+    form.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      errorBox.style.display = 'none';
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Đang tạo mã QR & gửi email...';
+
+      const payload = {
+        action: 'register',
+        name: document.getElementById('name').value,
+        studentId: document.getElementById('studentId').value,
+        email: document.getElementById('email').value,
+        phone: document.getElementById('phone').value
+      };
+
+      try {
+        const resp = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        const res = await resp.json();
+        if (res && res.success) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Đăng ký & Nhận mã QR';
+          form.style.display = 'none';
+          ticketBox.style.display = 'block';
+          document.getElementById('ticketCode').textContent = res.ticketId;
+          document.getElementById('ticketMsg').textContent = res.message;
+          qrImg.onerror = function () {
+            qrImg.onerror = null;
+            qrImg.src = 'https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=' + encodeURIComponent(res.ticketId);
+          };
+          qrImg.src = res.qrUrl;
+        } else {
+          showError((res && res.message) || 'Có lỗi xảy ra, vui lòng thử lại.');
+        }
+      } catch (err) {
+        showError('Không kết nối được máy chủ. Vui lòng thử lại sau vài giây.');
+      }
+    });
+
+    function resetForm() {
+      form.reset();
+      ticketBox.style.display = 'none';
+      form.style.display = 'block';
+    }
+  </script>
+</body>
+</html>
