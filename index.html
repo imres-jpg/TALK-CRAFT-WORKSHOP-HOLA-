@@ -394,6 +394,33 @@
               </div>
             </div>
 
+            <!-- Upload Payment Proof Box -->
+            <div id="proof-upload-box" class="bg-black/30 border border-xmas-gold/35 rounded-2xl p-4 mb-5 text-left">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-xmas-goldlight">📤 Tải Ảnh Minh Chứng Chuyển Khoản</span>
+                <span id="proof-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-gray-300">Chưa gửi</span>
+              </div>
+              <p class="text-[11px] text-gray-300 mb-3 leading-relaxed">
+                Sau khi chuyển khoản xong, vui lòng tải ảnh chụp màn hình giao dịch lên để Ban Tài chính đối soát và duyệt vé QR nhanh hơn.
+              </p>
+
+              <label for="proof-file-input" class="block w-full border-2 border-dashed border-xmas-gold/40 hover:border-xmas-gold rounded-xl p-4 text-center cursor-pointer transition-all bg-xmas-deepgreen/60">
+                <input type="file" id="proof-file-input" accept="image/*" class="hidden" onchange="onProofFileSelected(event)" />
+                <div id="proof-placeholder">
+                  <div class="text-2xl mb-1">🖼️</div>
+                  <div class="text-xs font-semibold text-xmas-goldlight">Bấm để chọn ảnh chụp màn hình bill CK</div>
+                  <div class="text-[10px] text-gray-400 mt-0.5">Hỗ trợ PNG, JPG (tự động nén nhanh)</div>
+                </div>
+                <img id="proof-preview-img" src="" alt="Xem trước minh chứng" class="hidden max-h-48 mx-auto rounded-lg border border-white/20 object-contain" />
+              </label>
+
+              <div id="proof-status-msg" class="hidden mt-2.5 text-xs rounded-lg p-2.5"></div>
+
+              <button id="upload-proof-btn" type="button" onclick="uploadProofImage()" disabled class="mt-3 w-full py-3 px-4 rounded-xl bg-gradient-to-r from-xmas-golddim via-xmas-gold to-xmas-golddim text-xmas-deepgreen font-bold text-sm transition-all disabled:opacity-45 disabled:cursor-not-allowed shadow">
+                Gửi Ảnh Minh Chứng Cho BTC
+              </button>
+            </div>
+
             <div class="space-y-3">
               <button class="w-full py-3.5 px-5 rounded-xl bg-xmas-emerald/70 hover:bg-xmas-emerald text-white text-sm font-semibold border border-xmas-gold/30 hover:border-xmas-gold flex items-center justify-center gap-2 transition-all cursor-pointer shadow" onclick="resetRegistrationForm()" type="button">
                 <svg class="w-4 h-4 text-xmas-gold" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -440,6 +467,8 @@
     const API_URL = 'https://script.google.com/macros/s/AKfycbzD3bDVIO0SMRz_kzDeSEh3yDw9TQOs1xJoqNEOHOwLXoLHCDRRPnUzi4J7ZGadBl9a/exec';
     const ZONE_ICONS = { KV1: '🎤', KV2: '🎨', KV3: '🧪', KV4: '🧸' };
 
+    let currentTicketId = '';
+    let selectedProofFile = null;
     let activities = [
       { id: 'KV1', name: 'Tọa đàm: “Sinh viên Hòa Lạc: Sống, học và kết nối”', points: 3, price: 0 },
       { id: 'KV2', name: 'Workshop ủi hạt nhựa', points: 3, price: 0 },
@@ -624,7 +653,10 @@
           return;
         }
 
+        currentTicketId = res.ticketId || '';
+        resetProofBox(res.proofUrl || '');
         const isPaid = res.paymentStatus === 'Đã thanh toán';
+        document.getElementById('proof-upload-box').classList.toggle('hidden', isPaid);
         document.getElementById('confirm-msg').textContent = res.message;
         document.getElementById('ticket-code-display').textContent = res.ticketId;
         document.getElementById('ticket-activities-display').textContent = res.registeredActivities || selectedZoneIds.join(', ');
@@ -701,6 +733,112 @@
         copyBtn.innerHTML = '<svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>';
         setTimeout(() => { copyBtn.innerHTML = originalHTML; }, 2000);
       });
+    }
+
+    function resetProofBox(existingProofUrl) {
+      selectedProofFile = null;
+      const input = document.getElementById('proof-file-input');
+      if (input) input.value = '';
+      const prev = document.getElementById('proof-preview-img');
+      const ph = document.getElementById('proof-placeholder');
+      const btn = document.getElementById('upload-proof-btn');
+      const msg = document.getElementById('proof-status-msg');
+      const badge = document.getElementById('proof-badge');
+      prev.src = '';
+      prev.classList.add('hidden');
+      ph.classList.remove('hidden');
+      btn.disabled = true;
+      btn.textContent = 'Gửi Ảnh Minh Chứng Cho BTC';
+      if (existingProofUrl) {
+        badge.textContent = 'Đã gửi';
+        badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-900/70 text-emerald-300 border border-emerald-500/40';
+        msg.textContent = '✅ Bạn đã tải lên ảnh minh chứng trước đó. Bạn vẫn có thể chọn ảnh khác nếu cần cập nhật.';
+        msg.className = 'mt-2.5 text-xs rounded-lg p-2.5 bg-emerald-950/70 border border-emerald-500/40 text-emerald-200';
+        msg.classList.remove('hidden');
+      } else {
+        badge.textContent = 'Chưa gửi';
+        badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-gray-300';
+        msg.classList.add('hidden');
+      }
+    }
+
+    function onProofFileSelected(ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      selectedProofFile = file;
+      const url = URL.createObjectURL(file);
+      const prev = document.getElementById('proof-preview-img');
+      prev.src = url;
+      prev.classList.remove('hidden');
+      document.getElementById('proof-placeholder').classList.add('hidden');
+      document.getElementById('upload-proof-btn').disabled = false;
+      document.getElementById('proof-status-msg').classList.add('hidden');
+    }
+
+    function compressImageToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          const maxDim = 1200;
+          const ratio = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+          const w = Math.max(1, Math.round(img.naturalWidth * ratio));
+          const h = Math.max(1, Math.round(img.naturalHeight * ratio));
+          const c = document.createElement('canvas');
+          c.width = w;
+          c.height = h;
+          c.getContext('2d').drawImage(img, 0, 0, w, h);
+          resolve(c.toDataURL('image/jpeg', 0.82));
+        };
+        img.onerror = (e) => { URL.revokeObjectURL(url); reject(e); };
+        img.src = url;
+      });
+    }
+
+    async function uploadProofImage() {
+      if (!selectedProofFile || !currentTicketId) return;
+      const btn = document.getElementById('upload-proof-btn');
+      const msg = document.getElementById('proof-status-msg');
+      const badge = document.getElementById('proof-badge');
+      btn.disabled = true;
+      btn.textContent = 'Đang tải ảnh minh chứng lên...';
+      msg.classList.add('hidden');
+
+      try {
+        const base64Data = await compressImageToBase64(selectedProofFile);
+        const resp = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'upload_proof',
+            ticketId: currentTicketId,
+            mimeType: 'image/jpeg',
+            base64Data: base64Data
+          })
+        });
+        const res = await resp.json();
+        if (res && res.success) {
+          badge.textContent = 'Đã gửi ✓';
+          badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-900/70 text-emerald-300 border border-emerald-500/40';
+          msg.textContent = '✅ ' + (res.message || 'Đã gửi ảnh minh chứng thành công!');
+          msg.className = 'mt-2.5 text-xs rounded-lg p-2.5 bg-emerald-950/70 border border-emerald-500/40 text-emerald-200';
+          msg.classList.remove('hidden');
+          btn.textContent = 'Đã gửi minh chứng thành công ✓';
+        } else {
+          btn.disabled = false;
+          btn.textContent = 'Gửi Ảnh Minh Chứng Cho BTC';
+          msg.textContent = '❌ ' + ((res && res.message) || 'Không gửi được ảnh, vui lòng thử lại.');
+          msg.className = 'mt-2.5 text-xs rounded-lg p-2.5 bg-red-950/80 border border-red-400/50 text-red-200';
+          msg.classList.remove('hidden');
+        }
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = 'Gửi Ảnh Minh Chứng Cho BTC';
+        msg.textContent = '❌ Lỗi mạng khi tải ảnh lên. Vui lòng thử lại.';
+        msg.className = 'mt-2.5 text-xs rounded-lg p-2.5 bg-red-950/80 border border-red-400/50 text-red-200';
+        msg.classList.remove('hidden');
+      }
     }
   </script>
 </body>
