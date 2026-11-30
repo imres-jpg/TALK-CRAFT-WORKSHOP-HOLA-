@@ -643,6 +643,9 @@
                 <label class="field-label" style="margin-bottom:0;">CHỌN HOẠT ĐỘNG THAM GIA <span class="req">*</span></label>
                 <span class="act-sub">(Chọn ít nhất 1 hoạt động)</span>
               </div>
+              <div style="margin-bottom:9px;padding:7px 11px;border-radius:10px;background:#fef3c7;border:1px dashed #d4a33b;font-size:11.5px;color:#8a5a06;font-weight:600;line-height:1.4;">
+                🎁 <strong>Ưu đãi Combo Workshop:</strong> 1 WS = 50.000đ • 2 WS = <strong>90.000đ</strong> • 3 WS = <strong>130.000đ</strong> &nbsp;|&nbsp; Tọa đàm: <strong>Miễn phí</strong>
+              </div>
               <div class="activity-grid" id="activity-cards-group"></div>
               <p id="activity-error-msg" class="err-inline hidden">⚠️ Vui lòng chọn ít nhất 1 hoạt động để tham gia!</p>
             </div>
@@ -685,25 +688,25 @@
               </div>
 
               <div class="pay-info">
-                <span class="lbl" style="text-transform:uppercase;">Nội dung chuyển khoản (Bắt buộc)</span>
+                <span id="note-section-label" class="lbl" style="text-transform:uppercase;">Nội dung chuyển khoản (Bắt buộc)</span>
                 <div class="note-row">
                   <code id="transfer-note-display" class="note-code">HOLA 25070123</code>
                   <button id="copy-btn" class="copy-btn" type="button" onclick="copyTransferNote()">Sao chép</button>
                 </div>
 
                 <div class="info-grid">
-                  <div><span class="lbl">Tổng số tiền:</span><span id="pay-amount-display" class="val-money">0 đ</span></div>
-                  <div><span class="lbl">Mã đăng ký:</span><span id="ticket-code-display" class="val" style="font-family:monospace;">XMAS-XXXXXX</span></div>
-                  <div><span class="lbl">Ngân hàng:</span><span id="pay-bank-display" class="val">MoMo (VietQR)</span></div>
-                  <div><span class="lbl">Số tài khoản:</span><span id="pay-acc-display" class="val" style="font-family:monospace;">PSG2633416500000020</span></div>
-                  <div class="full"><span class="lbl">Chủ tài khoản:</span><span id="pay-owner-display" class="val" style="color:var(--forest);">NGUYEN VAN ANH</span></div>
+                  <div id="row-pay-amount"><span class="lbl">Tổng số tiền:</span><span id="pay-amount-display" class="val-money">0 đ</span></div>
+                  <div><span class="lbl">Mã vé (Ticket ID):</span><span id="ticket-code-display" class="val" style="font-family:monospace;">XMAS-XXXXXX</span></div>
+                  <div id="row-pay-bank"><span class="lbl">Ngân hàng:</span><span id="pay-bank-display" class="val">MoMo (VietQR)</span></div>
+                  <div id="row-pay-acc"><span class="lbl">Số tài khoản:</span><span id="pay-acc-display" class="val" style="font-family:monospace;">PSG2633416500000020</span></div>
+                  <div id="row-pay-owner" class="full"><span class="lbl">Chủ tài khoản:</span><span id="pay-owner-display" class="val" style="color:var(--forest);">NGUYEN VAN ANH</span></div>
                   <div class="full"><span class="lbl">Hoạt động đã đăng ký:</span><span id="ticket-activities-display" class="val"></span></div>
                 </div>
               </div>
             </div>
 
             <div class="ticket-foot">
-              <span>● Vé QR Check-in gửi qua email sau khi BTC duyệt</span>
+              <span id="ticket-foot-note">● Vé QR Check-in gửi qua email sau khi BTC duyệt</span>
               <span class="serif" style="color:var(--gold);font-style:italic;font-weight:700;">IMRES Talk &amp; Craft</span>
             </div>
           </div>
@@ -754,9 +757,9 @@
     let selectedProofFile = null;
     let activities = [
       { id: 'KV1', name: 'Tọa đàm: “Sinh viên Hòa Lạc: Sống, học và kết nối”', points: 3, price: 0 },
-      { id: 'KV2', name: 'Workshop ủi hạt nhựa', points: 3, price: 0 },
-      { id: 'KV3', name: 'Workshop làm slime', points: 3, price: 0 },
-      { id: 'KV4', name: 'Workshop làm gấu nhồi bông', points: 3, price: 0 }
+      { id: 'KV2', name: 'Workshop ủi hạt nhựa', points: 3, price: 50000 },
+      { id: 'KV3', name: 'Workshop làm slime', points: 3, price: 50000 },
+      { id: 'KV4', name: 'Workshop làm gấu nhồi bông', points: 3, price: 50000 }
     ];
 
     function fetchWithTimeout(url, options, timeoutMs) {
@@ -768,13 +771,21 @@
     }
 
     function formatPriceBadge(price) {
-      if (!price || price <= 0) return 'Đang cập nhật';
+      if (!price || price <= 0) return 'Miễn phí';
       return Number(price).toLocaleString('vi-VN') + ' đ';
+    }
+
+    function calculateComboTotal(selectedActs) {
+      const paid = selectedActs.filter(a => (a.price || 0) > 0);
+      if (paid.length === 0) return { total: 0, saved: 0, comboText: '' };
+      if (paid.length === 1) return { total: paid[0].price || 50000, saved: 0, comboText: '' };
+      if (paid.length === 2) return { total: 90000, saved: 10000, comboText: 'Combo 2 WS (-10k)' };
+      return { total: 130000, saved: 20000, comboText: 'Combo 3 WS (-20k)' };
     }
 
     function formatTotalFee(total, count) {
       if (count === 0) return 'Chưa chọn';
-      if (!total || total <= 0) return '0 đ';
+      if (!total || total <= 0) return 'Miễn phí (0 đ)';
       return Number(total).toLocaleString('vi-VN') + ' đ';
     }
 
@@ -815,11 +826,19 @@
     function updateSummary() {
       const checkedIds = Array.from(document.querySelectorAll('input[name="activityId"]:checked')).map(el => el.value);
       const selected = activities.filter(a => checkedIds.indexOf(a.id) !== -1);
-      const totalPrice = selected.reduce((sum, a) => sum + (a.price || 0), 0);
+      const combo = calculateComboTotal(selected);
       const totalPoints = selected.reduce((sum, a) => sum + (a.points || 0), 0);
-      document.getElementById('selected-count-label').textContent = selected.length + ' hoạt động';
+
+      document.getElementById('selected-count-label').textContent = selected.length + ' hoạt động' + (combo.comboText ? ' • ' + combo.comboText : '');
       document.getElementById('selected-points-label').textContent = 'Tích lũy tối đa: ' + totalPoints + ' ĐRL';
-      document.getElementById('estimated-fee').textContent = formatTotalFee(totalPrice, selected.length);
+      document.getElementById('estimated-fee').textContent = formatTotalFee(combo.total, selected.length);
+
+      const btnText = document.getElementById('submit-btn-text');
+      if (btnText && !document.getElementById('submit-btn').disabled) {
+        btnText.textContent = (selected.length > 0 && combo.total === 0)
+          ? 'Đăng Ký & Nhận Mã QR Ngay'
+          : 'Tiếp Tục Thanh Toán';
+      }
     }
 
     renderActivityCards();
@@ -898,12 +917,18 @@
         document.getElementById('ticket-activities-display').textContent = res.registeredActivities || selectedZoneIds.join(', ');
 
         const qrImg = document.getElementById('payment-qr-img');
+        ['row-pay-amount', 'row-pay-bank', 'row-pay-acc', 'row-pay-owner'].forEach(function (id) {
+          const el = document.getElementById(id);
+          if (el) el.classList.toggle('hidden', isPaid);
+        });
         if (isPaid) {
-          document.getElementById('status-badge').textContent = '✅ Đã Thanh Toán Thành Công';
+          document.getElementById('status-badge').textContent = res.isFreeOnly ? '🎉 Đăng Ký Miễn Phí Thành Công' : '✅ Đã Thanh Toán Thành Công';
           document.getElementById('confirm-heading').textContent = 'Vé Mời Của Bạn Đã Sẵn Sàng!';
-          document.getElementById('card-title-label').textContent = 'Talk & Craft Pass';
-          document.getElementById('card-status-pill').textContent = 'ĐÃ THANH TOÁN';
-          document.getElementById('qr-caption').textContent = 'Mã QR Check-in';
+          document.getElementById('card-title-label').textContent = 'Talk & Craft • Vé QR Check-in';
+          document.getElementById('card-status-pill').textContent = res.isFreeOnly ? 'MIỄN PHÍ • ACTIVE' : 'ĐÃ THANH TOÁN';
+          document.getElementById('note-section-label').textContent = 'Mã Vé Check-in Của Bạn';
+          document.getElementById('qr-caption').textContent = 'Xuất trình mã QR này để Check-in';
+          document.getElementById('ticket-foot-note').textContent = '● Xuất trình mã QR này tại bàn Check-in Tòa HT1';
           document.getElementById('transfer-note-display').textContent = res.ticketId;
           qrImg.src = res.qrUrl;
         } else {
@@ -911,7 +936,9 @@
           document.getElementById('confirm-heading').textContent = 'Hoàn Tất Chuyển Khoản';
           document.getElementById('card-title-label').textContent = 'Quỹ Nhóm MoMo • HOLA CONNECT 2026';
           document.getElementById('card-status-pill').textContent = 'CHỜ THANH TOÁN';
+          document.getElementById('note-section-label').textContent = 'Nội dung chuyển khoản (Bắt buộc)';
           document.getElementById('qr-caption').textContent = 'Quét bằng MoMo / App Ngân Hàng';
+          document.getElementById('ticket-foot-note').textContent = '● Vé QR Check-in gửi qua email sau khi BTC duyệt';
           document.getElementById('transfer-note-display').textContent = res.transferNote || ('HOLA ' + studentId);
           document.getElementById('pay-amount-display').textContent = formatTotalFee(res.amount, 1);
           document.getElementById('pay-bank-display').textContent = (res.bankId || 'MoMo') + ' (VietQR)';
