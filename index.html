@@ -331,7 +331,24 @@
     }
     .summary-bar .pts { display: block; font-size: 11.5px; color: var(--forest-mid); font-weight: 600; margin-top: 2px; }
     .summary-bar .fee-label { display: block; font-size: 10px; color: var(--muted); text-transform: uppercase; text-align: right; font-weight: 600; }
-    .summary-bar .fee-val { display: block; font-size: 16px; font-weight: 800; color: var(--coral); text-align: right; }
+    .summary-bar .fee-row { display: flex; align-items: baseline; justify-content: flex-end; gap: 7px; margin-top: 2px; }
+    .summary-bar .fee-orig {
+      font-size: 13px;
+      font-weight: 600;
+      color: #64748b;
+      text-decoration: line-through;
+      text-decoration-color: #dc2626;
+      text-decoration-thickness: 2px;
+    }
+    .summary-bar .fee-val { font-size: 17px; font-weight: 800; color: var(--coral); }
+    .summary-bar .fee-save {
+      display: block;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #166534;
+      text-align: right;
+      margin-top: 2px;
+    }
 
     /* Buttons */
     .btn-primary {
@@ -657,7 +674,11 @@
               </div>
               <div>
                 <span class="fee-label">Tổng phí tham dự</span>
-                <strong id="estimated-fee" class="fee-val">Chưa chọn</strong>
+                <div class="fee-row">
+                  <span id="original-fee" class="fee-orig hidden"></span>
+                  <strong id="estimated-fee" class="fee-val">Chưa chọn</strong>
+                </div>
+                <span id="discount-tag" class="fee-save hidden"></span>
               </div>
             </div>
 
@@ -777,10 +798,11 @@
 
     function calculateComboTotal(selectedActs) {
       const paid = selectedActs.filter(a => (a.price || 0) > 0);
-      if (paid.length === 0) return { total: 0, saved: 0, comboText: '' };
-      if (paid.length === 1) return { total: paid[0].price || 50000, saved: 0, comboText: '' };
-      if (paid.length === 2) return { total: 90000, saved: 10000, comboText: 'Combo 2 WS (-10k)' };
-      return { total: 130000, saved: 20000, comboText: 'Combo 3 WS (-20k)' };
+      const original = paid.reduce((sum, a) => sum + (a.price || 50000), 0);
+      if (paid.length === 0) return { original: 0, total: 0, saved: 0, comboText: '' };
+      if (paid.length === 1) return { original: original, total: original, saved: 0, comboText: '' };
+      if (paid.length === 2) return { original: original, total: 90000, saved: Math.max(0, original - 90000), comboText: 'Combo 2 WS' };
+      return { original: original, total: 130000, saved: Math.max(0, original - 130000), comboText: 'Combo 3 WS' };
     }
 
     function formatTotalFee(total, count) {
@@ -832,6 +854,18 @@
       document.getElementById('selected-count-label').textContent = selected.length + ' hoạt động' + (combo.comboText ? ' • ' + combo.comboText : '');
       document.getElementById('selected-points-label').textContent = 'Tích lũy tối đa: ' + totalPoints + ' ĐRL';
       document.getElementById('estimated-fee').textContent = formatTotalFee(combo.total, selected.length);
+
+      const origEl = document.getElementById('original-fee');
+      const saveEl = document.getElementById('discount-tag');
+      if (combo.saved > 0) {
+        origEl.textContent = Number(combo.original).toLocaleString('vi-VN') + ' đ';
+        origEl.classList.remove('hidden');
+        saveEl.textContent = 'Giá ưu đãi • Tiết kiệm ' + Number(combo.saved).toLocaleString('vi-VN') + ' đ';
+        saveEl.classList.remove('hidden');
+      } else {
+        origEl.classList.add('hidden');
+        saveEl.classList.add('hidden');
+      }
 
       const btnText = document.getElementById('submit-btn-text');
       if (btnText && !document.getElementById('submit-btn').disabled) {
